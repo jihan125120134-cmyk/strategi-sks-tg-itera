@@ -2,6 +2,7 @@ import re
 import pdfplumber
 import streamlit as st
 import pandas as pd
+import numpy as np
 from scipy.optimize import linprog
 from modules.database import DatabaseKurikulum
 from modules.visualizer import VisualisasiAkademik
