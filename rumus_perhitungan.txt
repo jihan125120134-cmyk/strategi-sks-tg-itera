@@ -1,0 +1,118 @@
+================================================================================
+CATATAN RUMUS MATEMATIKA & LOGIKA ALGORITMA
+Aplikasi: Strategi SKS & Analisis Akademik Mahasiswa Teknik Geofisika ITERA
+================================================================================
+
+1. KONVERSI NILAI HURUF KE BOBOT (SKALA ITERA)
+--------------------------------------------------------------------------------
+Setiap nilai huruf dikonversi menjadi angka bobot mutu:
+- A  = 4.0
+- AB = 3.5
+- B  = 3.0
+- BC = 2.5
+- C  = 2.0
+- D  = 1.0
+- E  = 0.0
+
+
+2. RUMUS DASAR INDEKS PRESTASI (IPS & IPK)
+--------------------------------------------------------------------------------
+a. Poin Mutu per Mata Kuliah:
+   Mutu_i = SKS_i x Bobot_i
+
+b. Indeks Prestasi Semester (IPS):
+   IPS = (Jumlah Mutu pada Semester Tertentu) / (Jumlah SKS pada Semester Tertentu)
+
+c. Indeks Prestasi Kumulatif (IPK) Saat Ini:
+   IPK_sekarang = Poin_total / SKS_ditempuh
+   Keterangan:
+   - SKS_ditempuh = Total seluruh SKS yang sudah diambil
+   - Poin_total   = Total seluruh (SKS x Bobot) yang sudah diraih
+
+d. Sisa SKS Menuju Lulus:
+   Sisa_SKS = max(0, Total_SKS_Lulus - SKS_ditempuh)
+   (Standar kelulusan S1 Teknik Geofisika ITERA = 144 SKS)
+
+
+3. RUMUS TARGET POIN YANG HARUS DIKEJAR
+--------------------------------------------------------------------------------
+Untuk mencapai Target_IPK setelah mengambil SKS_rencana berikutnya:
+
+a. Total SKS Akhir:
+   Total_SKS_target = SKS_ditempuh + SKS_rencana
+
+b. Total Poin Kumulatif Minimal yang Wajib Tercapai:
+   Total_Poin_target = Target_IPK x Total_SKS_target
+
+c. Tambahan Poin Mutu yang Dibutuhkan pada SKS_rencana:
+   Poin_dibutuhkan = (Target_IPK x Total_SKS_target) - Poin_sekarang
+
+d. Pengecekan Batas Maksimal (Feasibility Check):
+   Poin maksimal yang mungkin didapat jika semua SKS_rencana bernilai A (4.0):
+   Poin_maksimal = SKS_rencana x 4.0
+
+   - Jika Poin_dibutuhkan > Poin_maksimal:
+     Target IPK mustahil tercapai pada SKS_rencana tersebut.
+     Sistem otomatis menghitung IPK Maksimal yang paling mendekati target:
+     IPK_maksimal = (Poin_sekarang + (SKS_rencana x 4.0)) / Total_SKS_target
+
+
+4. MODEL OPTIMASI LINEAR PROGRAMMING (scipy.optimize.linprog)
+--------------------------------------------------------------------------------
+Untuk mencari pembagian SKS paling efisien tanpa harus menebak manual, masalah
+dimodelkan sebagai Linear Programming dengan 5 variabel keputusan:
+
+   x1 = Jumlah SKS bernilai A  (bobot 4.0)
+   x2 = Jumlah SKS bernilai AB (bobot 3.5)
+   x3 = Jumlah SKS bernilai B  (bobot 3.0)
+   x4 = Jumlah SKS bernilai BC (bobot 2.5)
+   x5 = Jumlah SKS bernilai C  (bobot 2.0)
+
+a. Fungsi Tujuan (Objective Function) — Meminimalkan Beban Usaha:
+   Minimize Z = c1*x1 + c2*x2 + c3*x3 + c4*x4 + c5*x5
+   (Bobot penalti c1..c5 diubah-ubah pada tiap skenario untuk menghasilkan 5
+   variasi strategi: Paling Ringan, Dominan AB & B, Fokus A/AB/B, Buffer IPK
+   Aman, dan Alternatif Dominan AB).
+
+b. Kendala 1 — Syarat Minimal Poin Mutu (Inequality Constraint):
+   4.0*x1 + 3.5*x2 + 3.0*x3 + 2.5*x4 + 2.0*x5 >= Poin_dibutuhkan
+   (Dalam bentuk standar scipy linprog <= dikali -1 menjadi:
+   -4.0*x1 - 3.5*x2 - 3.0*x3 - 2.5*x4 - 2.0*x5 <= -Poin_dibutuhkan)
+
+c. Kendala 2 — Total SKS Harus Pas (Equality Constraint):
+   x1 + x2 + x3 + x4 + x5 = SKS_rencana
+
+d. Kendala 3 — Batas Non-Negatif (Bounds):
+   0 <= xi <= SKS_rencana   (untuk semua i = 1, 2, 3, 4, 5)
+
+e. Pembulatan Bilangan Bulat (Integer Rounding Adjustment):
+   Karena hasil linprog berupa bilangan desimal kontinu, sistem membulatkannya
+   ke bilangan bulat terdekat dan memastikan total SKS tetap = SKS_rencana serta
+   total poin tetap >= Poin_dibutuhkan (jika kurang setelah dibulatkan, 1 SKS
+   dinaikkan satu tingkat grade, misalnya dari B ke AB).
+
+
+5. PROYEKSI IPK AKHIR TIAP STRATEGI OTOMATIS
+--------------------------------------------------------------------------------
+Poin_akhir   = Poin_sekarang + (4.0*x1 + 3.5*x2 + 3.0*x3 + 2.5*x4 + 2.0*x5)
+Proyeksi_IPK = Poin_akhir / (SKS_ditempuh + SKS_rencana)
+
+
+6. SIMULASI MANDIRI / WHAT-IF ANALYSIS (UPLOAD KRS & EDIT NILAI PER MATKUL)
+--------------------------------------------------------------------------------
+Pengguna memuat daftar mata kuliah rencana (dari PDF KRS SIAKAD atau input
+manual) beserta jumlah SKS_j dan target nilai masing-masing (Bobot_j):
+
+a. Poin Mutu per Mata Kuliah Rencana:
+   Mutu_rencana_j = SKS_j x Bobot_j
+
+b. Total SKS & Poin Mutu Rencana:
+   Total_SKS_sim = Jumlah SKS_j pada tabel simulasi KRS
+   Poin_sim_baru = Jumlah Mutu_rencana_j pada tabel simulasi KRS
+
+c. Proyeksi IPS Semester Depan:
+   IPS_sim = Poin_sim_baru / Total_SKS_sim
+
+d. Proyeksi IPK Akhir Simulasi:
+   Proyeksi_IPK_sim = (Poin_sekarang + Poin_sim_baru) / (SKS_ditempuh + Total_SKS_sim)
+================================================================================
